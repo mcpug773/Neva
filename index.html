@@ -12,12 +12,13 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
   <meta name="description" content="Neva: a glassy video community inspired by the PS Vita's bubble home screen and Windows Aero.">
-  <title>Neva — Your world, one bubble away</title>
+  <title>Neva OS — Your world, one bubble away</title>
   <link rel="stylesheet" href="styles.css">
   <!-- Public Supabase client: NEVER put a secret/service-role key in browser files. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
   <script src="config.js" defer></script>
   <script src="script.js" defer></script>
+  <script src="retro-extras.js" defer></script>
 </head>
 <body>
   <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -32,19 +33,11 @@
     <symbol id="ico-sparkle" viewBox="0 0 24 24"><path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z"/></symbol>
     <symbol id="ico-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
     <symbol id="ico-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="ico-friends" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2.3C3 14.6 5.7 13 9 13s6 1.6 6 4.7V20Z"/><circle cx="17" cy="9" r="2.3"/><path d="M17 14c2.9 0 4 1.4 4 3.5V20h-4"/></symbol>
+    <symbol id="ico-music" viewBox="0 0 24 24"><path d="M9 19V5l11-2v13"/><ellipse cx="6" cy="19" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/></symbol>
+    <symbol id="ico-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M19.1 4.9 17 7m-10 10-2.1 2.1"/></symbol>
+    <symbol id="ico-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1c0-4.5 3.5-7 8-7s8 2.5 8 7v1Z"/></symbol>
     <symbol id="ico-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm4 3a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
-
-    <symbol id="ico-friends" viewBox="0 0 80 80">
-      <defs>
-        <linearGradient id="friend-blue" x1="0" y1="0" x2=".75" y2="1"><stop stop-color="#e7ffff"/><stop offset=".36" stop-color="#89dfff"/><stop offset="1" stop-color="#176ac3"/></linearGradient>
-        <linearGradient id="friend-green" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#faffdf"/><stop offset=".35" stop-color="#aefc77"/><stop offset="1" stop-color="#269b61"/></linearGradient>
-      </defs>
-      <circle cx="29" cy="24" r="13" fill="url(#friend-blue)" stroke="#edffff" stroke-width="2"/>
-      <path d="M5 66c0-17 9-27 24-27s24 10 24 27v2H5Z" fill="url(#friend-blue)" stroke="#e4faff" stroke-width="2"/>
-      <circle cx="57" cy="27" r="10.5" fill="url(#friend-green)" stroke="#f2ffe6" stroke-width="2"/>
-      <path d="M48 43c16-7 27 2 29 23v2H54c-.3-10-2-18-6-25Z" fill="url(#friend-green)" stroke="#f2ffe6" stroke-width="2"/>
-      <path d="M20 19c5-5 10-4 13-3M53 24c3-3 6-4 9-2" fill="none" stroke="#fff" stroke-opacity=".77" stroke-width="3" stroke-linecap="round"/>
-    </symbol>
   </svg>
 
   <div class="wallpaper-orb wallpaper-orb--one" aria-hidden="true"></div>
@@ -72,7 +65,6 @@
           <input id="searchInput" type="search" placeholder="Search the universe..." aria-label="Search videos" autocomplete="off">
           <kbd>/</kbd>
         </form>
-        <button id="nevaMusicButton" class="music-mini-button" type="button" aria-label="Open Neva Music Player" title="Music player">♫</button>
         <button class="avatar-button" data-view="profile" aria-label="Your profile">NV</button>
       </div>
     </header>
@@ -84,10 +76,11 @@
             <p class="eyebrow"><span class="live-dot"></span> WELCOME TO YOUR SPACE <span class="eyebrow-rule"></span> 01 / 07</p>
             <h1>Your world.<br><span>One bubble</span><br>away.</h1>
             <p class="hero-description">A place to watch, share, and discover. Your favourite videos with that nostalgic glassy glow.</p>
+            <button type="button" id="homeMusic" class="music-mini" aria-label="Open Neva music player"><span class="music-mini-note">♫</span><span><strong>Neva theme</strong><small id="miniMusicStatus">Tap to play · home screen mix</small></span><span aria-hidden="true">▣</span></button>
             <div class="hero-hint"><span class="hint-star"><svg class="icon"><use href="#ico-sparkle"/></svg></span> Pick a bubble to jump in <svg class="icon arrow-sm"><use href="#ico-arrow"/></svg></div>
           </div>
 
-          <div class="bubble-space bubble-space--seven" aria-label="Bubble home screen launcher">
+          <div class="bubble-space" aria-label="Bubble home screen launcher">
             <div class="bubble-space__halo"></div>
             <div class="bubble-grid">
               <button class="bubble-button bubble-button--watch" data-view="watch" aria-label="Open videos">
@@ -102,6 +95,10 @@
                 <span class="bubble bubble--pink"><svg class="bubble-icon" aria-hidden="true"><use href="#ico-clips"/></svg></span>
                 <span class="bubble-label">Clips</span>
               </button>
+              <button class="bubble-button bubble-button--friends" data-view="social" aria-label="Open Friends and Chat">
+                <span class="bubble bubble--lime"><svg class="bubble-icon" aria-hidden="true"><use href="#ico-friends"/></svg></span>
+                <span class="bubble-label">Friends &amp; Chat</span>
+              </button>
               <button class="bubble-button bubble-button--upload" data-action="upload" aria-label="Upload video">
                 <span class="bubble bubble--mint"><svg class="bubble-icon" aria-hidden="true"><use href="#ico-upload"/></svg></span>
                 <span class="bubble-label">Upload</span>
@@ -113,10 +110,6 @@
               <button class="bubble-button bubble-button--profile" data-view="profile" aria-label="Open profile">
                 <span class="bubble bubble--aqua"><svg class="bubble-icon" aria-hidden="true"><use href="#ico-heart"/></svg></span>
                 <span class="bubble-label">My Space</span>
-              </button>
-              <button class="bubble-button bubble-button--friends" data-view="social" aria-label="Open Friends and Chat">
-                <span class="bubble bubble--blue"><svg class="bubble-icon friends-bubble-icon" aria-hidden="true"><use href="#ico-friends"/></svg></span>
-                <span class="bubble-label">Friends &amp; Chat</span>
               </button>
             </div>
             <div class="space-dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
@@ -134,11 +127,11 @@
 
       <section class="view" id="view-watch" aria-label="Browse videos">
         <div class="inner-banner glass-panel">
-          <div><span class="section-kicker">THE VIDEO UNIVERSE</span><h1>Find your next <em>favourite.</em></h1><p>Real videos from YouTube, TikTok and Neva creators. Watch here or open the originals.</p></div>
+          <div><span class="section-kicker">YOUR VIDEO FEED</span><h1>Find your next <em>favourite.</em></h1><p>Every YouTube video, Short and TikTok on Neva, mixed across all genres. Tap to play right in the feed.</p></div>
           <span class="inner-banner__badge"><svg class="icon"><use href="#ico-play"/></svg></span>
         </div>
         <div class="social-row watch-actions"><button type="button" class="secondary-button" id="openLinkDialog">+ Add YouTube / TikTok link</button><span class="social-help">Neva shows supported videos; it cannot import every video from either service.</span></div><div class="browse-controls"><div class="category-list" id="categoryList" aria-label="Filter by category"></div><span class="result-count" id="resultCount"></span></div>
-        <div class="video-grid" id="videoGrid"></div><p class="content-source-note">Videos are embedded with attribution. Neva doesn’t download or host other creators’ content.</p>
+        <div class="video-feed" id="videoGrid" aria-live="polite"></div><p class="content-source-note">Videos are embedded with attribution. Neva doesn’t download or host other creators’ content.</p>
         <p class="empty-message glass-panel" id="noResults" hidden>No videos found. Try another search or category.</p>
       </section>
 
@@ -194,21 +187,40 @@
       </section>
     </main>
 
-    <div id="musicWindow" class="music-window glass-panel" hidden aria-label="Neva Music Player">
-      <div class="music-window-titlebar"><span>♫ &nbsp; Neva Media Player</span><button id="musicWindowClose" type="button" aria-label="Close music player">✕</button></div>
-      <div class="music-window-main"><div class="music-album-art">♫</div><div class="music-track-info"><strong>Neva Theme</strong><span>Home screen music</span><audio id="nevaThemeAudio" src="neva-theme.mp3" preload="none" loop controls></audio><small>Tap Play once to enable sound. Music stops when you watch videos.</small></div></div>
-    </div>
-    <footer class="bottom-dock glass-panel" aria-label="Quick navigation">
-      <span class="dock-brand"><span class="dock-status"></span> Neva OS <small>1.0</small></span>
-      <div class="dock-actions">
-        <button class="dock-button active" data-view="home" aria-label="Home" title="Home"><svg class="icon"><use href="#ico-home"/></svg></button>
-        <button class="dock-button" data-view="watch" aria-label="Watch" title="Watch"><svg class="icon"><use href="#ico-play"/></svg></button>
-        <button class="dock-button" data-view="shorts" aria-label="Clips" title="Clips"><svg class="icon"><use href="#ico-clips"/></svg></button>
-        <button class="dock-button" data-view="social" aria-label="Friends and chat" title="People & chat">✉</button><button class="dock-button" data-view="library" aria-label="Library" title="Library"><svg class="icon"><use href="#ico-library"/></svg></button>
-      </div>
+    <footer class="bottom-dock" aria-label="Neva OS quick-launch dock">
+      <span class="dock-brand"><span class="dock-status"></span> Neva <small>OS</small></span>
+      <nav class="dock-actions" aria-label="Quick app shortcuts">
+        <button type="button" class="dock-button active" data-view="home" data-label="Home" aria-label="Home"><svg class="icon"><use href="#ico-home"/></svg></button>
+        <button type="button" class="dock-button" data-view="watch" data-label="Watch" aria-label="Watch"><svg class="icon"><use href="#ico-play"/></svg></button>
+        <button type="button" class="dock-button dock-button--clips" data-view="shorts" data-label="Clips" aria-label="Clips"><svg class="icon"><use href="#ico-clips"/></svg></button>
+        <button type="button" class="dock-button" data-view="social" data-label="Friends &amp; Chat" aria-label="Friends and chat"><svg class="icon"><use href="#ico-friends"/></svg></button>
+        <button type="button" class="dock-button" data-action="upload" data-label="Upload" aria-label="Upload"><svg class="icon"><use href="#ico-upload"/></svg></button>
+        <button type="button" class="dock-button" data-view="library" data-label="Library" aria-label="Library"><svg class="icon"><use href="#ico-library"/></svg></button>
+        <button type="button" class="dock-button" data-view="profile" data-label="My Space" aria-label="My Space"><svg class="icon"><use href="#ico-user"/></svg></button>
+        <button type="button" class="dock-button dock-button--music" id="dockMusic" data-label="Music" aria-label="Open music player"><svg class="icon"><use href="#ico-music"/></svg></button>
+        <button type="button" class="dock-button dock-button--personalise" id="dockPersonalise" data-label="Themes" aria-label="Choose colours and wallpaper"><svg class="icon"><use href="#ico-settings"/></svg></button>
+      </nav>
       <span class="dock-clock" id="dockClock" aria-label="Local time">--:--</span>
     </footer>
   </div>
+
+
+  <!-- A compact Windows Media Player-inspired music window. -->
+  <dialog id="nevaMusicDialog" class="neva-window neva-music-window" aria-label="Neva music player">
+    <div class="neva-window-title"><span>♫ &nbsp; Neva Media Player</span><button type="button" class="neva-window-close" data-close-neva-window="nevaMusicDialog" aria-label="Close music player">✕</button></div>
+    <div class="neva-player-content"><div class="neva-album-art"><span>♫</span><small>NEVA OS</small></div><div class="neva-now-playing"><span class="neva-player-kicker">NOW PLAYING</span><strong>Neva Home Theme</strong><span>Home screen music · retro mix</span><div class="neva-player-times"><span id="nevaMusicElapsed">0:00</span><span id="nevaMusicLength">0:00</span></div><input type="range" id="nevaMusicSeek" min="0" max="100" value="0" aria-label="Song position"><div class="neva-player-controls"><button type="button" id="nevaMusicPlay" class="neva-round-control" aria-label="Play music">▶</button><button type="button" id="nevaMusicMute" aria-label="Mute music">🔊</button><label>Volume <input type="range" id="nevaMusicVolume" min="0" max="100" value="32" aria-label="Music volume"></label></div><p id="nevaMusicNotice" role="status">Music plays on the home screen after your first tap.</p></div></div>
+  </dialog>
+  <!-- Theme settings; kept separate from posting and social accounts. -->
+  <dialog id="nevaThemeDialog" class="neva-window neva-theme-window" aria-label="Personalise Neva">
+    <div class="neva-window-title"><span>✦ &nbsp; Neva Appearance</span><button type="button" class="neva-window-close" data-close-neva-window="nevaThemeDialog" aria-label="Close appearance settings">✕</button></div>
+    <div class="neva-settings-content"><h2>Personalise your Neva</h2><p>Change the glow or wallpaper without changing your video feed.</p>
+      <h3>Accent colour</h3><div class="neva-swatches"><button type="button" data-neva-accent="#78d9ff" style="--swatch:#78d9ff" aria-label="Aero blue"></button><button type="button" data-neva-accent="#b89aff" style="--swatch:#b89aff" aria-label="Violet"></button><button type="button" data-neva-accent="#ffa9d7" style="--swatch:#ffa9d7" aria-label="Pink"></button><button type="button" data-neva-accent="#a6ffd3" style="--swatch:#a6ffd3" aria-label="Mint"></button><button type="button" data-neva-accent="#ffe59c" style="--swatch:#ffe59c" aria-label="Gold"></button><label class="neva-color-input">Custom <input type="color" id="nevaAccentCustom" value="#78d9ff" aria-label="Choose a custom accent colour"></label></div>
+      <h3>Wallpaper</h3><div class="neva-wallpaper-choices"><button type="button" data-neva-wallpaper="original" class="neva-wallpaper-choice original">Classic Aero</button><button type="button" data-neva-wallpaper="photo" class="neva-wallpaper-choice photo">Aero wallpaper</button><button type="button" data-neva-wallpaper="night" class="neva-wallpaper-choice night">Night blue</button></div>
+      <label class="neva-upload-wallpaper" for="nevaWallpaperFile">Choose your own wallpaper <input type="file" id="nevaWallpaperFile" accept="image/png,image/jpeg,image/webp"></label>
+      <p class="neva-small" id="nevaThemeStatus" role="status">Saved on this device.</p><button id="nevaResetTheme" type="button" class="neva-reset-button">Restore original Neva look</button>
+    </div>
+  </dialog>
+  <audio id="nevaThemeAudio" src="neva-theme.mp3" preload="none" loop></audio>
 
   <dialog id="linkDialog" class="modal auth-modal" aria-label="Add a YouTube or TikTok video"><div class="modal-top"><span class="modal-eyebrow">✦ LINK A VIDEO</span><button class="round-close" data-close aria-label="Close link dialog"><svg class="icon"><use href="#ico-close"/></svg></button></div><h2>Share a video link</h2><p>Paste a public YouTube video, YouTube Short or full TikTok video link. The video remains on its original platform.</p><form id="linkForm" class="auth-form"><label>Video URL<input id="linkUrl" required type="url" placeholder="https://www.youtube.com/watch?v=..."></label><label>Title<input id="linkTitle" required maxlength="120" placeholder="What is this video called?"></label><fieldset class="post-destination post-destination--compact"><legend>Where should the link appear?</legend><div class="destination-options"><label class="destination-option"><input id="linkDestinationVideo" type="radio" name="linkDestination" value="video" checked><span class="destination-inner"><strong>▶ Video</strong><small>Watch feed</small></span></label><label class="destination-option"><input id="linkDestinationClip" type="radio" name="linkDestination" value="clip"><span class="destination-inner"><strong>↕ Clip</strong><small>Scrolling Clips</small></span></label></div></fieldset><button type="submit" class="primary-button">Add video link</button><p id="linkStatus" role="status" aria-live="polite"></p></form></dialog>
   <dialog id="playerDialog" class="modal video-modal" aria-label="Video player">
@@ -247,9 +259,9 @@
   </dialog>
   <dialog id="welcomeDialog" class="modal welcome-modal" aria-label="Welcome to Neva">
     <div class="welcome-glint" aria-hidden="true"></div><div class="welcome-orb">▶</div><span class="section-kicker">NEVA · YOUR VIDEO UNIVERSE</span><h2>Welcome to <em>Neva.</em></h2>
-    <p>Choose a username to personalise your Neva space. No email or password needed for guest posting.</p><div class="login-tabs" hidden role="group" aria-label="Account option"><button type="button" class="login-tab active" data-authmode="signin">Sign in</button><button type="button" class="login-tab" data-authmode="create">Create account</button></div>
-    <form id="passwordForm" class="auth-form" hidden><label>Username<input id="loginUsername" type="text" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" autocomplete="username" required placeholder="Neva username"></label><label>Password<input id="loginPassword" type="password" minlength="10" maxlength="128" autocomplete="current-password" required placeholder="At least 10 characters"></label><button class="primary-button" id="loginSubmit" type="submit">Sign in</button><p id="loginStatus" role="status" aria-live="polite"></p></form>
-    <div class="welcome-alt"><button type="button" class="secondary-button" id="keepGuest">Choose username</button><button type="button" class="secondary-button" id="browseNeva">Browse without signing in</button></div><p class="small-print">Guest usernames are device-based, not password-secured accounts. To upload, follow or message, Neva must be connected to Supabase.</p>
+    <p>Sign in to follow creators, like videos and message your friends. No email address needed.</p><div class="login-tabs" role="group" aria-label="Account option"><button type="button" class="login-tab active" data-authmode="signin">Sign in</button><button type="button" class="login-tab" data-authmode="create">Create account</button></div>
+    <form id="passwordForm" class="auth-form"><label>Username<input id="loginUsername" type="text" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" autocomplete="username" required placeholder="Neva username"></label><label>Password<input id="loginPassword" type="password" minlength="10" maxlength="128" autocomplete="current-password" required placeholder="At least 10 characters"></label><button class="primary-button" id="loginSubmit" type="submit">Sign in</button><p id="loginStatus" role="status" aria-live="polite"></p></form>
+    <div class="welcome-alt"><button type="button" class="secondary-button" id="keepGuest">Continue with my current guest profile</button><button type="button" class="secondary-button" id="browseNeva">Browse without signing in</button></div><p class="small-print">Your sign-in works across devices once the Neva account server is installed. Guest profiles still work on their original device. Without email, passwords cannot be reset.</p>
   </dialog>
   <dialog id="reportDialog" class="modal auth-modal" aria-label="Report a video"><div class="modal-top"><span class="modal-eyebrow">✦ HELP KEEP NEVA SAFE</span><button class="round-close" data-close aria-label="Close report dialog">✕</button></div><h2>Report video</h2><p>Your report is recorded for review. Don't include private information.</p><form id="reportForm" class="auth-form"><label>What's wrong?<textarea id="reportReason" maxlength="300" minlength="10" required placeholder="Tell us what happened (10–300 characters)"></textarea></label><button class="primary-button" type="submit">Send report</button><p id="reportStatus" role="status"></p></form></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

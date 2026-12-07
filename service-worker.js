@@ -1,8 +1,8 @@
 /* Neva PWA updater: online-first site assets so installed apps receive redeploys.
    Never cache Supabase requests, user uploads, external embeds or dynamic config. */
-const CACHE_NAME = 'neva-shell-v15-full-site-friends-music-20261112';
+const CACHE_NAME = 'neva-shell-v21-video-feed-20261207';
 const APP_FILES = [
-  './index.html', './styles.css', './script.js', './neva-wallpaper.png',
+  './index.html', './styles.css', './script.js', './retro-extras.js', './neva-wallpaper.png',
   './manifest.webmanifest', './offline.html',
   './icons/icon-192.png', './icons/icon-512.png',
   './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
@@ -46,7 +46,7 @@ self.addEventListener('fetch', event => {
 
   if (!appPaths.has(url.pathname)) return;
 
-  // Always check the website host for new CSS/JS/icons rather than freezing the first
+  // Always check Netlify for new CSS/JS/icons rather than freezing the first
   // installed version in the Cache Storage API.
   event.respondWith((async () => {
     try {

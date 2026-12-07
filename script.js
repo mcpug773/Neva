@@ -1,7 +1,7 @@
 // Neva UI with Supabase Auth, video hosting and public metadata when configured.
 // Curated public videos: official YouTube and TikTok embedded players.
 // Neva links to the originals. It does not download, reupload or claim to own them.
-// To add/remove picks later, edit this list and update your existing GitHub repository.
+// To add/remove picks later, edit only this list and redeploy the same Netlify site.
 const videos = [
   {id:'yt-aero',title:'Frutiger Aero Community Trailer',creator:'Frutiger Aero Community',initials:'FA',category:'Design',duration:'YouTube',views:'On YouTube',age:'Featured',platform:'youtube',platformId:'n0W5X8XSnJA',image:'https://i.ytimg.com/vi/n0W5X8XSnJA/hqdefault.jpg',sourceUrl:'https://www.youtube.com/watch?v=n0W5X8XSnJA',color:['#bceef7','#3489ce']},
   {id:'yt-minecraft',title:'Minecraft: Building a Cozy Survival Starter House',creator:'Shulkercraft',initials:'SC',category:'Gaming',duration:'YouTube',views:'On YouTube',age:'Featured',platform:'youtube',platformId:'vGX1wdYOsiY',image:'https://i.ytimg.com/vi/vGX1wdYOsiY/hqdefault.jpg',sourceUrl:'https://www.youtube.com/watch?v=vGX1wdYOsiY',color:['#c9f4a8','#43975b']},
@@ -81,8 +81,108 @@ function videoCard(video){
 }
 function renderFeatured(){$('#featuredVideos').innerHTML=visibleVideos().filter(v=>!v.isClip).slice(0,3).map(videoCard).join('')}
 function renderMyVideos(){const mine=uploadedVideos.filter(v=>v.ownerId&&v.ownerId===signedInUser?.id);$('#myVideosGrid').innerHTML=mine.map(videoCard).join('');$('#emptyMyVideos').hidden=mine.length>0;$('#myVideoCount').textContent=`${mine.length} ${mine.length===1?'video':'videos'}`;}
-function renderFilters(){$('#categoryList').innerHTML=categories.map(category=>`<button class="category-pill ${category===activeCategory?'active':''}" data-category="${category}" aria-pressed="${category===activeCategory}">${category}</button>`).join('')}
-function renderVideos(){const query=$('#searchInput').value.trim().toLowerCase();const results=visibleVideos().filter(v=>!v.isClip&&(activeCategory==='All'||v.category===activeCategory)&&`${v.title} ${v.creator} ${v.category}`.toLowerCase().includes(query));$('#videoGrid').innerHTML=results.map(videoCard).join('');$('#resultCount').textContent=`${results.length} ${results.length===1?'video':'videos'}`;$('#noResults').hidden=results.length!==0;renderFilters()}
+// ---- Watch feed: every YouTube + TikTok video (long videos, Shorts and TikToks) across all genres ----
+const FEED_BATCH=8;
+let feedList=[];let feedShown=0;let feedSignature='';let feedObserver=null;let feedPlayingId=null;
+function isExternal(v){return v.platform==='youtube'||v.platform==='tiktok';}
+function feedKey(v){return isExternal(v)&&v.platformId?v.platform+':'+v.platformId:v.id;}
+function feedPool(){
+  const seen=new Set();const out=[];
+  for(const v of visibleVideos()){
+    if(!isExternal(v)&&v.isClip)continue; // Neva-uploaded clips stay in Clips
+    const key=feedKey(v);if(seen.has(key))continue;seen.add(key);out.push(v);
+  }
+  return out;
+}
+// Neva uploads first (newest), then rotate through genres so the feed is mixed, not grouped.
+function mixGenres(list){
+  const fresh=list.filter(v=>v.rawId);const groups=new Map();
+  list.filter(v=>!v.rawId).forEach(v=>{const g=v.category||'Other';if(!groups.has(g))groups.set(g,[]);groups.get(g).push(v);});
+  const queues=[...groups.values()];const mixed=[];
+  while(queues.some(q=>q.length))queues.forEach(q=>{if(q.length)mixed.push(q.shift());});
+  return [...fresh,...mixed];
+}
+function feedCategories(){
+  const counts=new Map();feedPool().forEach(v=>{const c=v.category||'Other';counts.set(c,(counts.get(c)||0)+1);});
+  const order=[...categories.filter(c=>c!=='All'&&counts.has(c)),...[...counts.keys()].filter(c=>!categories.includes(c)).sort()];
+  return {order,counts,total:[...counts.values()].reduce((a,b)=>a+b,0)};
+}
+function feedSource(v){return v.platform==='youtube'?(v.isClip?'YouTube Shorts':'YouTube'):v.platform==='tiktok'?'TikTok':'Neva';}
+function feedCover(v){
+  const art=v.image?`<img loading="lazy" src="${escapeHTML(v.image)}" alt="" onerror="this.style.opacity='0'">`
+    :`<span class="feed-placeholder"><strong>${v.platform==='tiktok'?'♪ TikTok':'▶ Video'}</strong><small>${escapeHTML(v.creator||'')}</small></span>`;
+  const play=isExternal(v)?`data-feed-play="${escapeHTML(v.id)}"`:`data-play="${escapeHTML(v.id)}"`;
+  return `<button type="button" class="feed-media__cover" ${play} aria-label="Play ${escapeHTML(v.title)}">${art}<span class="play-chip"><svg class="icon"><use href="#ico-play"/></svg></span><span class="video-duration">${feedSource(v)}</span></button>`;
+}
+function feedExtras(v){
+  if(!v.rawId)return '';const owner=v.creator||'Neva member';
+  return `<div class="creator-action-row"><button type="button" data-follow-user="${escapeHTML(owner)}">${followedIds.has(v.ownerId)?'✓ Following':'+ Follow'}</button><button type="button" data-repost="${escapeHTML(v.rawId)}">${repostedIds.has(v.rawId)?'✓ Reposted':'↗ Repost'}</button><button type="button" data-block-user="${escapeHTML(owner)}">Block</button></div>`;
+}
+function feedPost(v){
+  const saved=isSaved(v.id);const tall=v.isClip||v.platform==='tiktok';const owner=v.creator||'Neva member';
+  const link=isExternal(v)&&v.sourceUrl?`<a class="feed-action" href="${escapeHTML(v.sourceUrl)}" target="_blank" rel="noopener noreferrer">Open on ${v.platform==='youtube'?'YouTube':'TikTok'} ↗</a>`:`<button type="button" class="feed-action" data-play="${escapeHTML(v.id)}">Full screen</button>`;
+  return `<article class="feed-post" data-feed-post="${escapeHTML(v.id)}" style="--video-a:${v.color[0]};--video-b:${v.color[1]}">
+    ${v.repostedBy?`<div class="social-utility">↗ Reposted by ${escapeHTML(v.repostedBy)}</div>`:''}
+    <header class="feed-post__head"><span class="creator-avatar" style="--avatar-from:${v.color[0]};--avatar-to:${v.color[1]}">${escapeHTML(v.initials||'NV')}</span><div class="feed-post__who"><strong>${escapeHTML(owner)}</strong><small>${escapeHTML(v.age||'')}</small></div><button type="button" class="feed-genre" data-category="${escapeHTML(v.category||'Other')}">${escapeHTML(v.category||'Other')}</button></header>
+    <div class="feed-media ${tall?'is-tall':''}" data-feed-media="${escapeHTML(v.id)}">${feedCover(v)}</div>
+    <h3 class="feed-post__title">${escapeHTML(v.title)}</h3>
+    <p class="feed-post__meta" data-feed-metric="${escapeHTML(v.id)}">${escapeHTML(metricLine(v))}</p>
+    <div data-feed-extras="${escapeHTML(v.id)}">${feedExtras(v)}</div>
+    <footer class="feed-post__actions"><button class="heart-button ${saved?'saved':''}" data-save="${escapeHTML(v.id)}" aria-label="${saved?'Unlike':'Like'} ${escapeHTML(v.title)}" aria-pressed="${saved}"><svg class="icon"><use href="#ico-heart"/></svg><span>${saved?'Liked':'Like'}</span></button>${link}</footer>
+    ${v.rawId&&signedInUser?.id===v.ownerId?`<button class="edit-thumb-button" type="button" data-edit-thumb="${escapeHTML(v.rawId)}">Edit thumbnail</button>`:''}
+  </article>`;
+}
+function renderFilters(){
+  const {order,counts,total}=feedCategories();
+  if(activeCategory!=='All'&&!counts.has(activeCategory))activeCategory='All';
+  const pill=(c,n)=>`<button class="category-pill ${c===activeCategory?'active':''}" data-category="${escapeHTML(c)}" aria-pressed="${c===activeCategory}">${escapeHTML(c)} <span class="pill-count">${n}</span></button>`;
+  $('#categoryList').innerHTML=pill('All',total)+order.map(c=>pill(c,counts.get(c))).join('');
+}
+function feedBatch(){
+  const grid=$('#videoGrid');const next=feedList.slice(feedShown,feedShown+FEED_BATCH);
+  grid.querySelector('.feed-sentinel')?.remove();
+  grid.insertAdjacentHTML('beforeend',next.map(feedPost).join(''));feedShown+=next.length;
+  if(feedShown<feedList.length){
+    grid.insertAdjacentHTML('beforeend',`<div class="feed-sentinel"><button type="button" class="secondary-button" data-feed-more>Load more videos</button></div>`);
+    if('IntersectionObserver' in window){feedObserver?.disconnect();feedObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))feedBatch();},{rootMargin:'600px 0px'});feedObserver.observe(grid.querySelector('.feed-sentinel'));}
+  }else feedObserver?.disconnect();
+}
+function refreshFeedState(){
+  all('#videoGrid [data-save]').forEach(btn=>{const v=videos.find(x=>x.id===btn.dataset.save);if(!v)return;const s=isSaved(v.id);btn.classList.toggle('saved',s);btn.setAttribute('aria-pressed',s);btn.setAttribute('aria-label',(s?'Unlike ':'Like ')+v.title);const t=btn.querySelector('span');if(t)t.textContent=s?'Liked':'Like';});
+  all('#videoGrid [data-feed-metric]').forEach(el=>{const v=videos.find(x=>x.id===el.dataset.feedMetric);if(v)el.textContent=metricLine(v);});
+  all('#videoGrid [data-feed-extras]').forEach(el=>{const v=videos.find(x=>x.id===el.dataset.feedExtras);if(v)el.innerHTML=feedExtras(v);});
+}
+function renderVideos(){
+  renderFilters();
+  const query=$('#searchInput').value.trim().toLowerCase();
+  const pool=feedPool();
+  const results=mixGenres(pool.filter(v=>(activeCategory==='All'||(v.category||'Other')===activeCategory)&&`${v.title} ${v.creator} ${v.category} ${feedSource(v)}`.toLowerCase().includes(query)));
+  const signature=activeCategory+'|'+query+'|'+results.map(v=>v.id).join(',');
+  const genres=new Set(results.map(v=>v.category||'Other')).size;
+  $('#resultCount').textContent=`${results.length} ${results.length===1?'video':'videos'} · ${genres} ${genres===1?'genre':'genres'}`;
+  $('#noResults').hidden=results.length!==0;
+  if(signature===feedSignature&&$('#videoGrid').children.length){refreshFeedState();return;} // keep anything playing
+  feedSignature=signature;feedList=results;feedShown=0;feedPlayingId=null;$('#videoGrid').innerHTML='';feedBatch();
+}
+function stopFeedPlayback(){
+  if(!feedPlayingId)return;const v=videos.find(x=>x.id===feedPlayingId);const box=document.querySelector(`[data-feed-media="${CSS.escape(feedPlayingId)}"]`);
+  if(box&&v)box.innerHTML=feedCover(v);feedPlayingId=null;
+}
+function playInFeed(id){
+  const v=videos.find(x=>x.id===id);const box=document.querySelector(`[data-feed-media="${CSS.escape(id)}"]`);if(!v||!box)return;
+  let src='';
+  if(v.platform==='youtube'&&/^[\w-]{11}$/.test(v.platformId))src=`https://www.youtube-nocookie.com/embed/${v.platformId}?autoplay=1&playsinline=1&rel=0`;
+  else if(v.platform==='tiktok'&&/^\d{15,21}$/.test(v.platformId))src=`https://www.tiktok.com/player/v1/${v.platformId}?autoplay=1&description=1&music_info=1`;
+  if(!src){openPlayer(id);return;}
+  stopFeedPlayback();
+  const frame=document.createElement('iframe');frame.src=src;frame.title=v.title;frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
+  box.innerHTML='';box.appendChild(frame);feedPlayingId=id;
+}
+document.addEventListener('click',event=>{
+  const p=event.target.closest('[data-feed-play]');if(p){playInFeed(p.dataset.feedPlay);return;}
+  if(event.target.closest('[data-feed-more]'))feedBatch();
+  if(event.target.closest('.feed-genre'))$('#categoryList')?.scrollIntoView({behavior:'smooth',block:'center'});
+});
 let clipIndex = 0;
 let clipObserver = null;
 let clipTicking = false;
@@ -168,7 +268,7 @@ function renderClips(){
 }
 
 function renderSaved(){const saved=getSaved();const matches=videos.filter(v=>saved.includes(v.id));$('#savedGrid').innerHTML=matches.map(videoCard).join('');$('#emptyLibrary').hidden=matches.length>0}
-function showView(view, instantScroll=false){if(!$('#view-'+view))return;if(view!=='shorts')stopClipMedia();activeView=view;all('.view').forEach(el=>el.classList.toggle('is-active',el.id==='view-'+view));all('[data-view]').forEach(el=>{if(el.classList.contains('nav-link')||el.classList.contains('dock-button'))el.classList.toggle('active',el.dataset.view===view)});if(view==='watch')renderVideos();if(view==='library')renderSaved();if(view==='home')renderFeatured();if(view==='profile'){renderMyVideos();loadFriends();refreshSocialStats();loadBlockedUsers();}
+function showView(view, instantScroll=false){if(!$('#view-'+view))return;if(view!=='shorts')stopClipMedia();if(view!=='watch')stopFeedPlayback();activeView=view;all('.view').forEach(el=>el.classList.toggle('is-active',el.id==='view-'+view));all('[data-view]').forEach(el=>{if(el.classList.contains('nav-link')||el.classList.contains('dock-button'))el.classList.toggle('active',el.dataset.view===view)});if(view==='watch')renderVideos();if(view==='library')renderSaved();if(view==='home')renderFeatured();if(view==='profile'){renderMyVideos();loadFriends();refreshSocialStats();loadBlockedUsers();}
 if(view==='social'){loadSocialPage();}if(view==='shorts'){activateClipMedia(clipIndex);}window.scrollTo({top:0,behavior:instantScroll?'instant':'smooth'})}
 function notify(message){const el=$('#toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2800)}
 async function toggleSave(id){
@@ -191,7 +291,7 @@ async function toggleSave(id){
 }
 
 function updatePlayerSave(){const saved=isSaved(selectedVideo?.id);const button=$('#saveFromPlayer');button.classList.toggle('saved',saved);button.setAttribute('aria-pressed',String(saved));button.querySelector('span').textContent=saved?'Liked':'Like'}
-function openPlayer(id){
+function openPlayer(id){stopFeedPlayback();
   selectedVideo=videos.find(v=>v.id===id);
   if(!selectedVideo)return;
   $('#playerTitle').textContent=selectedVideo.title;
@@ -251,7 +351,7 @@ let vitaLaunching = false;
 const vitaReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const vitaColors = {
   watch: '#1f93e0', discover: '#8553d3', shorts: '#d769b5',
-  upload: '#4bcfbb', saved: '#ebb550', profile: '#68a8e9'
+  upload: '#4bcfbb', saved: '#ebb550', profile: '#68a8e9', friends: '#6dc7a5'
 };
 function launchBubble(button) {
   if (vitaLaunching) return;
@@ -379,7 +479,7 @@ function openUsernameDialog(){
 }
 async function ensureGuestSession(){
   if(signedInUser)return signedInUser;
-  if(!nevaDb)throw new Error('Neva is not connected to Supabase. Check the public settings in config.js.');
+  if(!nevaDb)throw new Error('Neva is not connected to Supabase. Restore the working config.js and redeploy your existing Netlify site.');
   // Anonymous Supabase Auth creates a device-based posting identity, no email/password.
   const {data,error}=await nevaDb.auth.signInAnonymously();
   if(error)throw error;
@@ -488,12 +588,7 @@ async function submitUsername(event){
     status.textContent='Use 3–24 letters, numbers or underscores only.';return;
   }
   if(!nevaDb){
-    setGuestName(name);
-    setAccountStatus();
-    $('#authDialog').close();
-    status.textContent='';
-    if(pendingGuestUpload){pendingGuestUpload=false;$('#uploadDialog').showModal();}
-    notify('Hi, '+name+'! Browsing works. To post or message, connect Supabase first.');
+    status.textContent='Neva is not connected to Supabase. Copy your previous working config.js into this update and redeploy the original site.';
     return;
   }
   guestBusy=true;
@@ -1087,35 +1182,3 @@ $('#signOutNeva').addEventListener('click',async()=>{
  await nevaDb.auth.signOut();signedInUser=null;setGuestName('');socialProfile=null;followedIds.clear();blockedIds.clear();repostedIds.clear();
  setAccountStatus();await fetchUploads();openWelcome();
 });
-
-
-// Neva's home music: browsers require a tap before sound can play.
-(() => {
-  const audio=document.getElementById('nevaThemeAudio');
-  const button=document.getElementById('nevaMusicButton');
-  const windowEl=document.getElementById('musicWindow');
-  const close=document.getElementById('musicWindowClose');
-  if (!audio||!button||!windowEl||!close) return;
-  let hasInteracted=false;
-  let userPaused=false;
-  const onHome=()=>document.getElementById('view-home')?.classList.contains('is-active');
-  const maybePlay=()=>{ if(!hasInteracted||userPaused||!onHome()||document.hidden) return;
-    audio.play().catch(()=>{}); };
-  const pauseAway=()=>{if(!onHome()) audio.pause();};
-  button.addEventListener('click',()=>{windowEl.hidden=!windowEl.hidden;button.setAttribute('aria-expanded',String(!windowEl.hidden));
-    hasInteracted=true;maybePlay();});
-  close.addEventListener('click',()=>{windowEl.hidden=true;button.setAttribute('aria-expanded','false');});
-  audio.addEventListener('pause',()=>{if(onHome()&&!document.hidden&&hasInteracted)userPaused=true;});
-  audio.addEventListener('play',()=>{userPaused=false;});
-  document.addEventListener('pointerdown',event=>{
-    if(event.target.closest('dialog')||event.target.closest('.music-window'))return;
-    if(!hasInteracted){hasInteracted=true;maybePlay();}
-  },{passive:true});
-  document.addEventListener('click',event=>{
-    if(event.target.closest('[data-view]')||event.target.closest('[data-action]')||event.target.closest('.bubble-button')){
-      setTimeout(()=>{pauseAway();if(onHome())maybePlay();},960);
-    }
-    if(event.target.closest('[data-play]'))audio.pause();
-  });
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.pause();else maybePlay();});
-})();
