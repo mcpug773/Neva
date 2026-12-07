@@ -1,6 +1,6 @@
 /* Neva PWA updater: online-first site assets so installed apps receive redeploys.
    Never cache Supabase requests, user uploads, external embeds or dynamic config. */
-const CACHE_NAME = 'neva-shell-v21-video-feed-20261207';
+const CACHE_NAME = 'neva-shell-v22-more-videos-20261207';
 const APP_FILES = [
   './index.html', './styles.css', './script.js', './retro-extras.js', './neva-wallpaper.png',
   './manifest.webmanifest', './offline.html',
